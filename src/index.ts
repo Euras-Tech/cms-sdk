@@ -1,0 +1,252 @@
+import type { components } from './generated/schema.js';
+
+export type Schemas = components['schemas'];
+export type PageDocument = Schemas['PageDocument'];
+export type ReleasePointer = Schemas['ReleasePointer'];
+export type RouteList = Schemas['RouteList'];
+export type DraftPage = Schemas['DraftPage'];
+export type PublishResult = Schemas['PublishResult'];
+export type MeResponse = Schemas['MeResponse'];
+export type PageList = Schemas['PageList'];
+export type MediaUploaded = Schemas['MediaUploaded'];
+export type CreateSiteRequest = Schemas['CreateSiteRequest'];
+export type CreateSiteResponse = Schemas['CreateSiteResponse'];
+
+export class CmsError extends Error {
+  readonly status: number;
+  readonly code: string;
+  readonly errors: Array<{ pointer: string; detail: string }>;
+  /** Remaining problem fields (e.g. current_etag, current_version). Never contains credentials. */
+  readonly extra: Record<string, unknown>;
+  constructor(status: number, code: string, detail: string, errors: Array<{ pointer: string; detail: string }> = [], extra: Record<string, unknown> = {}) {
+    super(detail);
+    this.name = 'CmsError';
+    this.status = status;
+    this.code = code;
+    this.errors = errors;
+    this.extra = extra;
+  }
+}
+
+type Fetch = typeof globalThis.fetch;
+export interface Fetched<T> {
+  status: number;
+  notModified: boolean;
+  data: T;
+  etag?: string;
+  maxAgeSeconds?: number;
+}
+
+async function send(fetchImpl: Fetch, url: string, init: RequestInit): Promise<Response> {
+  try {
+    return await fetchImpl(url, init);
+  } catch {
+    throw new CmsError(0, 'api_unavailable', 'the CMS API could not be reached');
+  }
+}
+
+async function fail(res: Response): Promise<never> {
+  let body: Record<string, unknown> = {};
+  try {
+    body = (await res.json()) as Record<string, unknown>;
+  } catch {
+    /* non-JSON error body */
+  }
+  const { code, detail, errors, type: _t, title: _ti, status: _s, ...extra } = body;
+  throw new CmsError(res.status, String(code ?? 'http_error'), String(detail ?? res.statusText), (errors as never) ?? [], extra);
+}
+
+function maxAge(cc: string | null): number | undefined {
+  const m = /max-age=(\d+)/.exec(cc ?? '');
+  return m ? Number(m[1]) : undefined;
+}
+
+async function read<T>(res: Response): Promise<Fetched<T>> {
+  if (res.status === 304) return { status: 304, notModified: true, data: undefined as T, etag: res.headers.get('etag') ?? undefined };
+  if (!res.ok) return fail(res);
+  const data = res.status === 204 ? (undefined as T) : ((await res.json()) as T);
+  return { status: res.status, notModified: false, data, etag: res.headers.get('etag') ?? undefined, maxAgeSeconds: maxAge(res.headers.get('cache-control')) };
+}
+
+const trim = (u: string) => u.replace(/\/+$/, '');
+
+export interface DeliveryOptions {
+  baseUrl: string;
+  siteId: string;
+  /** Delivery service token. Keep it server-side; never ship it to a browser bundle. */
+  token: string;
+  fetch?: Fetch;
+}
+
+export function createDeliveryClient(o: DeliveryOptions) {
+  const f = o.fetch ?? globalThis.fetch.bind(globalThis);
+  const base = `${trim(o.baseUrl)}/v1/delivery/sites/${o.siteId}`;
+  const get = async <T>(path: string, extra: Record<string, string> = {}) =>
+    read<T>(await send(f, `${base}${path}`, { method: 'GET', headers: { authorization: `Bearer ${o.token}`, accept: 'application/json', ...extra } }));
+  return {
+    /** Active release pointer; pass the previous etag to revalidate cheaply. */
+    release: (opts: { etag?: string } = {}) => get<ReleasePointer>('/release', opts.etag ? { 'if-none-match': opts.etag } : {}),
+    page: (q: { route: string; locale: string; release?: string }) => {
+      const p = new URLSearchParams({ route: q.route, locale: q.locale });
+      if (q.release) p.set('release', q.release);
+      return get<PageDocument>(`/pages?${p}`);
+    },
+    routes: (q: { release?: string } = {}) => get<RouteList>(`/routes${q.release ? `?release=${q.release}` : ''}`),
+    /** Raw media response (bytes) for a media id referenced by `release`. */
+    media: async (id: string, release: string) =>
+      send(f, `${base}/media/${id}?release=${release}`, { method: 'GET', headers: { authorization: `Bearer ${o.token}` } }),
+  };
+}
+
+export function createPreviewClient(o: DeliveryOptions) {
+  const f = o.fetch ?? globalThis.fetch.bind(globalThis);
+  const base = `${trim(o.baseUrl)}/v1/preview/sites/${o.siteId}`;
+  return {
+    page: async (q: { route: string; locale: string }) =>
+      read<PageDocument>(await send(f, `${base}/pages?${new URLSearchParams(q)}`, { method: 'GET', headers: { authorization: `Bearer ${o.token}` } })),
+    media: async (id: string) => send(f, `${base}/media/${id}`, { method: 'GET', headers: { authorization: `Bearer ${o.token}` } }),
+  };
+}
+
+export interface ManagementOptions {
+  /** '' for same-origin (Studio dev proxy). */
+  baseUrl: string;
+  fetch?: Fetch;
+}
+
+export function createManagementClient(o: ManagementOptions) {
+  const f = o.fetch ?? globalThis.fetch.bind(globalThis);
+  const base = `${trim(o.baseUrl)}/v1/management`;
+  let csrf: string | undefined;
+  const call = async <T>(method: string, path: string, body?: unknown, headers: Record<string, string> = {}, raw?: BodyInit) => {
+    const h: Record<string, string> = { accept: 'application/json', ...headers };
+    if (body !== undefined) h['content-type'] = 'application/json';
+    if (method !== 'GET' && csrf) h['x-csrf-token'] = csrf;
+    const init: RequestInit = { method, headers: h, credentials: 'include' };
+    if (raw !== undefined) init.body = raw;
+    else if (body !== undefined) init.body = JSON.stringify(body);
+    return read<T>(await send(f, `${base}${path}`, init));
+  };
+  const site = (id: string) => `/sites/${id}`;
+  return {
+    async login(email: string, password: string) {
+      const r = await call<Schemas['LoginResponse']>('POST', '/auth/login', { email, password });
+      csrf = r.data.csrf_token;
+      return r.data;
+    },
+    async logout() {
+      await call('POST', '/auth/logout');
+      csrf = undefined;
+    },
+    me: async () => {
+      const r = (await call<MeResponse & { csrf_token?: string }>('GET', '/me')).data;
+      if (r.csrf_token) csrf = r.csrf_token;
+      return r;
+    },
+    listPages: async (siteId: string) => (await call<PageList>('GET', `${site(siteId)}/pages`)).data,
+    getPage: async (siteId: string, pageId: string) => {
+      const r = await call<DraftPage>('GET', `${site(siteId)}/pages/${pageId}`);
+      return { data: r.data, etag: r.etag ?? '' };
+    },
+    createPage: async (siteId: string, body: { route: string; locale: string; template: string; title: string; blocks?: unknown[] }) => {
+      const r = await call<{ id: string }>('POST', `${site(siteId)}/pages`, body);
+      return { id: r.data.id, etag: r.etag ?? '' };
+    },
+    savePage: async (siteId: string, pageId: string, ifMatch: string, body: Schemas['SavePageRequest']) => {
+      const r = await call<Schemas['SaveResult']>('PUT', `${site(siteId)}/pages/${pageId}`, body, { 'if-match': ifMatch });
+      return { etag: r.etag ?? r.data.etag };
+    },
+    publication: async (siteId: string) =>
+      (await call<{ version: number; activeReleaseId: string | null; releases: Array<{ id: string; number: number; note: string | null; createdAt: string }> }>('GET', `${site(siteId)}/publication`)).data,
+    publish: async (siteId: string, body: Schemas['PublishRequestBody']) => (await call<PublishResult>('POST', `${site(siteId)}/publish`, body)).data,
+    rollback: async (siteId: string, body: Schemas['RollbackRequestBody']) => (await call<PublishResult>('POST', `${site(siteId)}/rollback`, body)).data,
+    listMedia: async (siteId: string) => (await call<{ items: Array<{ id: string; width: number; height: number; name: string | null; url: string }> }>('GET', `${site(siteId)}/media`)).data,
+    uploadMedia: async (siteId: string, file: Blob, name?: string) =>
+      (await call<MediaUploaded>('POST', `${site(siteId)}/media`, undefined, { 'content-type': file.type, ...(name ? { 'x-filename': name } : {}) }, file)).data,
+    previewToken: async (siteId: string) => (await call<Schemas['PreviewToken']>('POST', `${site(siteId)}/preview-tokens`, {})).data,
+    createSite: async (body: Schemas['CreateSiteRequest']) => (await call<Schemas['CreateSiteResponse']>('POST', '/sites', body)).data,
+
+    // ── Collections ──
+    listCollections: async (siteId: string) =>
+      (await call<{ items: CollectionDef[] }>('GET', `${site(siteId)}/collections`)).data,
+    createCollection: async (siteId: string, body: CreateCollectionBody) =>
+      (await call<CollectionDef>('POST', `${site(siteId)}/collections`, body)).data,
+    updateCollection: async (siteId: string, slug: string, body: UpdateCollectionBody) =>
+      (await call<CollectionDef>('PUT', `${site(siteId)}/collections/${slug}`, body)).data,
+
+    // ── Documents ──
+    listDocuments: async (siteId: string, collectionSlug: string) =>
+      (await call<{ items: DocumentSummary[] }>('GET', `${site(siteId)}/collections/${collectionSlug}/documents`)).data,
+    createDocument: async (siteId: string, collectionSlug: string, body: { locale?: string; data: Record<string, unknown> }) => {
+      const r = await call<DocumentDraft>('POST', `${site(siteId)}/collections/${collectionSlug}/documents`, body);
+      return { data: r.data, etag: r.etag ?? '' };
+    },
+    getDocument: async (siteId: string, collectionSlug: string, docId: string) => {
+      const r = await call<DocumentDraft>('GET', `${site(siteId)}/collections/${collectionSlug}/documents/${docId}`);
+      return { data: r.data, etag: r.etag ?? '' };
+    },
+    saveDocument: async (siteId: string, collectionSlug: string, docId: string, ifMatch: string, body: { data: Record<string, unknown>; status?: string }) => {
+      const r = await call<{ etag: string }>('PUT', `${site(siteId)}/collections/${collectionSlug}/documents/${docId}`, body, { 'if-match': ifMatch });
+      return { etag: r.etag ?? r.data.etag };
+    },
+    deleteDocument: async (siteId: string, collectionSlug: string, docId: string) => {
+      await call<undefined>('DELETE', `${site(siteId)}/collections/${collectionSlug}/documents/${docId}`);
+    },
+  };
+}
+
+// ── Collection/Document types ──
+
+export interface CollectionDef {
+  id: string;
+  slug: string;
+  label: string;
+  labelSingular: string;
+  fields: FieldDef[];
+  settings: Record<string, unknown>;
+  sortOrder: number;
+}
+
+export interface FieldDef {
+  name: string;
+  type: string;
+  required: boolean;
+  label: string;
+  admin?: { position?: string; width?: string };
+  [key: string]: unknown;
+}
+
+export interface CreateCollectionBody {
+  slug: string;
+  label: string;
+  labelSingular: string;
+  fields?: FieldDef[];
+  settings?: Record<string, unknown>;
+}
+
+export interface UpdateCollectionBody {
+  label?: string;
+  labelSingular?: string;
+  fields?: FieldDef[];
+  settings?: Record<string, unknown>;
+}
+
+export interface DocumentSummary {
+  id: string;
+  locale: string;
+  status: string;
+  etag: string;
+  createdAt: string;
+  updatedAt: string;
+  title?: string;
+}
+
+export interface DocumentDraft {
+  id: string;
+  collectionId: string;
+  locale: string;
+  status: string;
+  data: Record<string, unknown>;
+  createdAt: string;
+  updatedAt: string;
+}

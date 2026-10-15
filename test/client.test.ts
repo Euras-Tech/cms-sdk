@@ -1,0 +1,81 @@
+import { describe, expect, it } from 'vitest';
+import { CmsError, createDeliveryClient, createManagementClient } from '../src/index.js';
+
+type Call = { url: string; init: RequestInit };
+function stub(responses: Array<{ status?: number; body?: unknown; headers?: Record<string, string> }>) {
+  const calls: Call[] = [];
+  const fetch = async (url: string | URL | Request, init: RequestInit = {}) => {
+    calls.push({ url: String(url), init });
+    const r = responses.shift() ?? { status: 200, body: {} };
+    const ct = r.status && r.status >= 400 ? 'application/problem+json' : 'application/json';
+    return new Response(r.status === 204 || r.status === 304 ? null : JSON.stringify(r.body ?? {}), {
+      status: r.status ?? 200,
+      headers: { 'content-type': ct, ...(r.headers ?? {}) },
+    });
+  };
+  return { fetch: fetch as typeof globalThis.fetch, calls };
+}
+const SITE = '11111111-1111-1111-1111-111111111111';
+
+describe('delivery client', () => {
+  it('sends the bearer token and encodes route/locale/release', async () => {
+    const s = stub([{ body: { page: { title: 'x' } }, headers: { etag: '"r1"', 'cache-control': 'public, max-age=15, must-revalidate' } }]);
+    const c = createDeliveryClient({ baseUrl: 'http://api/', siteId: SITE, token: 'secret', fetch: s.fetch });
+    const r = await c.page({ route: '/a b', locale: 'fr', release: 'rel-1' });
+    expect(s.calls[0]!.url).toBe(`http://api/v1/delivery/sites/${SITE}/pages?route=%2Fa+b&locale=fr&release=rel-1`);
+    expect((s.calls[0]!.init.headers as Record<string, string>).authorization).toBe('Bearer secret');
+    expect(r.etag).toBe('"r1"');
+    expect(r.maxAgeSeconds).toBe(15);
+  });
+
+  it('turns problem+json into CmsError with stable code and pointers, never echoing the token', async () => {
+    const s = stub([{ status: 404, body: { code: 'route_not_found', detail: 'no published page', status: 404, errors: [{ pointer: '/route', detail: 'x' }] } }]);
+    const c = createDeliveryClient({ baseUrl: 'http://api', siteId: SITE, token: 'secret', fetch: s.fetch });
+    const err = await c.page({ route: '/x', locale: 'fr' }).catch((e) => e);
+    expect(err).toBeInstanceOf(CmsError);
+    expect(err.code).toBe('route_not_found');
+    expect(err.status).toBe(404);
+    expect(err.errors[0].pointer).toBe('/route');
+    expect(JSON.stringify(err)).not.toContain('secret');
+  });
+
+  it('revalidates the release pointer with If-None-Match and reports not-modified', async () => {
+    const s = stub([{ status: 304, headers: { etag: '"r1"' } }]);
+    const c = createDeliveryClient({ baseUrl: 'http://api', siteId: SITE, token: 't', fetch: s.fetch });
+    const r = await c.release({ etag: '"r1"' });
+    expect((s.calls[0]!.init.headers as Record<string, string>)['if-none-match']).toBe('"r1"');
+    expect(r.notModified).toBe(true);
+  });
+
+  it('wraps network failure as an explicit unavailable error', async () => {
+    const c = createDeliveryClient({ baseUrl: 'http://api', siteId: SITE, token: 't', fetch: (async () => { throw new TypeError('fetch failed'); }) as typeof fetch });
+    const err = await c.release().catch((e) => e);
+    expect(err).toBeInstanceOf(CmsError);
+    expect(err.code).toBe('api_unavailable');
+  });
+});
+
+describe('management client', () => {
+  it('stores the csrf token at login and sends it only on unsafe requests, with cookies', async () => {
+    const s = stub([{ body: { user_id: 'u', csrf_token: 'csrf-1' } }, { body: { items: [] } }, { body: { etag: '"3"' }, headers: { etag: '"3"' } }]);
+    const c = createManagementClient({ baseUrl: '', fetch: s.fetch });
+    await c.login('a@x', 'pw');
+    await c.listPages(SITE);
+    await c.savePage(SITE, 'p1', '"2"', { title: 't', blocks: [] });
+    const [login, list, save] = s.calls;
+    expect(login!.init.credentials).toBe('include');
+    expect((list!.init.headers as Record<string, string>)['x-csrf-token']).toBeUndefined();
+    const h = save!.init.headers as Record<string, string>;
+    expect(h['x-csrf-token']).toBe('csrf-1');
+    expect(h['if-match']).toBe('"2"');
+    expect(save!.init.method).toBe('PUT');
+  });
+
+  it('surfaces revision conflicts with the current etag', async () => {
+    const s = stub([{ status: 412, body: { code: 'revision_conflict', current_etag: '"5"', status: 412, detail: 'changed' } }]);
+    const c = createManagementClient({ baseUrl: '', fetch: s.fetch });
+    const err = await c.savePage(SITE, 'p', '"1"', { title: 't', blocks: [] }).catch((e) => e);
+    expect(err.code).toBe('revision_conflict');
+    expect(err.extra.current_etag).toBe('"5"');
+  });
+});

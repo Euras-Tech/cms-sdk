@@ -1,0 +1,26 @@
+{
+  "name": "@euras-tech/cms-sdk",
+  "version": "0.1.0",
+  "description": "fetch-based client for the Asenfar CMS REST API (no React/Astro dependency)",
+  "type": "module",
+  "license": "UNLICENSED",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": { ".": { "types": "./dist/index.d.ts", "default": "./dist/index.js" } },
+  "files": ["dist", "openapi.json"],
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Euras-Tech/cms-sdk.git"
+  },
+  "publishConfig": {
+    "registry": "https://npm.pkg.github.com"
+  },
+  "scripts": {
+    "gen": "openapi-typescript openapi.json -o src/generated/schema.ts",
+    "gen:check": "openapi-typescript openapi.json -o /tmp/schema.check.ts && diff -q /tmp/schema.check.ts src/generated/schema.ts",
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run"
+  },
+  "devDependencies": { "openapi-typescript": "7.13.0" }
+}
