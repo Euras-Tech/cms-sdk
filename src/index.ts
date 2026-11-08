@@ -9,12 +9,20 @@ export type ReleasePointer = Schemas['ReleasePointer'];
 export type RouteList = Schemas['RouteList'];
 export type DraftPage = Schemas['DraftPage'];
 export type PublishResult = Schemas['PublishResult'];
-export type MeSite = Schemas['MeSite'] & { domain?: string | null; site_url?: string | null };
-export type MeResponse = Omit<Schemas['MeResponse'], 'sites'> & { sites: MeSite[]; email?: string };
+export type MeSite = Schemas['MeSite'];
+export type MeResponse = Schemas['MeResponse'];
+export type AddMemberRequest = Schemas['AddMemberRequest'];
+export type AddMemberResult = Schemas['AddMemberResult'];
 export type PageList = Schemas['PageList'];
 export type MediaUploaded = Schemas['MediaUploaded'];
 export type CreateSiteRequest = Schemas['CreateSiteRequest'];
 export type CreateSiteResponse = Schemas['CreateSiteResponse'];
+export type Member = Schemas['Member'];
+export type MemberUpdate = Schemas['MemberUpdate'];
+export type AuditEntry = Schemas['AuditEntry'];
+export type AuditPage = Schemas['AuditPage'];
+export type SessionInfo = Schemas['SessionInfo'];
+export type SessionsRevoked = Schemas['SessionsRevoked'];
 
 export class CmsError extends Error {
   readonly status: number;
@@ -145,6 +153,9 @@ export function createManagementClient(o: ManagementOptions) {
       await call('POST', '/auth/logout');
       csrf = undefined;
     },
+    /** Sliding session expiry: extends the current session. */
+    refreshSession: async () => (await call<SessionInfo>('POST', '/auth/session/refresh')).data,
+    logoutOtherSessions: async () => (await call<SessionsRevoked>('POST', '/auth/logout-others')).data,
     me: async () => {
       const r = (await call<MeResponse & { csrf_token?: string }>('GET', '/me')).data;
       if (r.csrf_token) csrf = r.csrf_token;
@@ -176,8 +187,26 @@ export function createManagementClient(o: ManagementOptions) {
     getSite: async (siteId: string) => (await call<SiteSettings>('GET', site(siteId))).data,
     updateSite: async (siteId: string, body: { name?: string; domain?: string; siteUrl?: string; revalidateUrl?: string; mediaSettings?: MediaSettings }) =>
       (await call<SiteSettings>('PUT', site(siteId), body)).data,
-    addMember: async (siteId: string, body: { email: string; displayName: string; password: string; role: 'admin' | 'editor'; canPublish: boolean }) =>
-      (await call<unknown>('POST', `${site(siteId)}/members`, body)).data,
+    addMember: async (siteId: string, body: AddMemberRequest) =>
+      (await call<AddMemberResult>('POST', `${site(siteId)}/members`, body)).data,
+    /** Site admins only (403 otherwise). */
+    listMembers: async (siteId: string) => (await call<Schemas['MemberList']>('GET', `${site(siteId)}/members`)).data,
+    /** 409 `last_admin`-style conflict when it would remove the site's last admin. */
+    updateMember: async (siteId: string, userId: string, body: MemberUpdate) =>
+      (await call<Member>('PATCH', `${site(siteId)}/members/${enc(userId)}`, body)).data,
+    /** 409 when removing the site's last admin. */
+    removeMember: async (siteId: string, userId: string) => {
+      await call<undefined>('DELETE', `${site(siteId)}/members/${enc(userId)}`);
+    },
+    /** Newest first; pass the previous page's `nextCursor` as `before`. */
+    listAuditLog: async (siteId: string, q: { before?: number; limit?: number; action?: string } = {}) => {
+      const p = new URLSearchParams();
+      if (q.before != null) p.set('before', String(q.before));
+      if (q.limit != null) p.set('limit', String(q.limit));
+      if (q.action) p.set('action', q.action);
+      const qs = p.toString();
+      return (await call<AuditPage>('GET', `${site(siteId)}/audit-log${qs ? `?${qs}` : ''}`)).data;
+    },
     /** Mint a delivery token for the site's renderer; the plain `token` is only returned here. */
     createDeliveryToken: async (siteId: string, name?: string) =>
       (await call<{ id: string; name: string; token: string }>('POST', `${site(siteId)}/delivery-tokens`, name ? { name } : {})).data,

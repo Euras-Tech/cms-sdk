@@ -91,4 +91,37 @@ describe('management client', () => {
       `DELETE /v1/management/sites/${SITE}/collections/x%20y`,
     ]);
   });
+
+  it('members, audit log and session endpoints', async () => {
+    const s = stub([
+      { body: { csrf_token: 'c' } }, { body: { items: [] } }, { body: { userId: 'u/1' } }, { status: 204 },
+      { status: 409, body: { code: 'last_admin', detail: 'last admin', status: 409 } },
+      { body: { items: [], nextCursor: null } }, { body: { expiresAt: 'x' } }, { body: { revoked: 2 } },
+    ]);
+    const c = createManagementClient({ baseUrl: '', fetch: s.fetch });
+    await c.login('a@b.c', 'pw');
+    await c.listMembers(SITE);
+    await c.updateMember(SITE, 'u/1', { role: 'reader', canPublish: false });
+    await c.removeMember(SITE, 'u/1');
+    const err = await c.removeMember(SITE, 'u2').catch((e) => e);
+    expect(err).toBeInstanceOf(CmsError);
+    expect([err.status, err.code]).toEqual([409, 'last_admin']);
+    await c.listAuditLog(SITE, { before: 50, limit: 20, action: 'member.removed' });
+    expect((await c.refreshSession()).expiresAt).toBe('x');
+    expect((await c.logoutOtherSessions()).revoked).toBe(2);
+    expect(s.calls.slice(1).map((x) => `${x.init.method} ${x.url}`)).toEqual([
+      `GET /v1/management/sites/${SITE}/members`,
+      `PATCH /v1/management/sites/${SITE}/members/u%2F1`,
+      `DELETE /v1/management/sites/${SITE}/members/u%2F1`,
+      `DELETE /v1/management/sites/${SITE}/members/u2`,
+      `GET /v1/management/sites/${SITE}/audit-log?before=50&limit=20&action=member.removed`,
+      'POST /v1/management/auth/session/refresh',
+      'POST /v1/management/auth/logout-others',
+    ]);
+    const h = (i: number) => s.calls[i]!.init.headers as Record<string, string>;
+    expect(h(2)['x-csrf-token']).toBe('c');
+    expect(h(2)['content-type']).toBe('application/json');
+    expect(h(6)['x-csrf-token']).toBe('c');
+    expect(h(7)['x-csrf-token']).toBe('c');
+  });
 });
