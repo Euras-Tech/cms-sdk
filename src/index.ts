@@ -156,6 +156,8 @@ export function createManagementClient(o: ManagementOptions) {
     /** Sliding session expiry: extends the current session. */
     refreshSession: async () => (await call<SessionInfo>('POST', '/auth/session/refresh')).data,
     logoutOtherSessions: async () => (await call<SessionsRevoked>('POST', '/auth/logout-others')).data,
+    /** Public (no session): brand of the site whose domain is `domain`, for the login page of admin.<domain>. */
+    branding: async (domain: string) => (await call<Schemas['SiteBranding']>('GET', `/branding?domain=${encodeURIComponent(domain)}`)).data,
     me: async () => {
       const r = (await call<MeResponse & { csrf_token?: string }>('GET', '/me')).data;
       if (r.csrf_token) csrf = r.csrf_token;
@@ -185,7 +187,7 @@ export function createManagementClient(o: ManagementOptions) {
     createSite: async (body: Schemas['CreateSiteRequest']) => (await call<Schemas['CreateSiteResponse']>('POST', '/sites', body)).data,
     /** Site settings (site admin or super). */
     getSite: async (siteId: string) => (await call<SiteSettings>('GET', site(siteId))).data,
-    updateSite: async (siteId: string, body: { name?: string; domain?: string; siteUrl?: string; revalidateUrl?: string; mediaSettings?: MediaSettings }) =>
+    updateSite: async (siteId: string, body: { name?: string; domain?: string; siteUrl?: string; revalidateUrl?: string; logoUrl?: string; mediaSettings?: MediaSettings }) =>
       (await call<SiteSettings>('PUT', site(siteId), body)).data,
     addMember: async (siteId: string, body: AddMemberRequest) =>
       (await call<AddMemberResult>('POST', `${site(siteId)}/members`, body)).data,
@@ -303,6 +305,7 @@ export interface SiteSettings {
   domain: string | null;
   siteUrl: string | null;
   revalidateUrl: string | null;
+  logoUrl: string | null;
   mediaSettings?: MediaSettings;
 }
 

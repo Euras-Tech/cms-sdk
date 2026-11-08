@@ -191,6 +191,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/management/branding": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Public site brand by domain */
+        get: operations["getBranding"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/management/me": {
         parameters: {
             query?: never;
@@ -843,6 +860,7 @@ export interface components {
             domain?: string | null;
             /** Format: uuid */
             id: string;
+            logo_url?: string | null;
             name: string;
             /** Format: uuid */
             organization_id: string;
@@ -1068,6 +1086,11 @@ export interface components {
              */
             revoked: number;
         };
+        /** @description Public brand of a site, shown on the admin login page of its admin.<domain> host. */
+        SiteBranding: {
+            logoUrl?: string | null;
+            name: string;
+        };
         SiteInfo: {
             defaultLocale?: string | null;
             name: string;
@@ -1079,6 +1102,8 @@ export interface components {
             domain?: string | null;
             /** Format: uuid */
             id: string;
+            /** @description Logo shown in the admin on the site's own admin.<domain> host (https URL). */
+            logoUrl?: string | null;
             /** @description `{maxUploadBytes, maxWidth, maxHeight, convertToWebp, webpQuality}` */
             mediaSettings: Record<string, never>;
             name: string;
@@ -1099,6 +1124,7 @@ export interface components {
         };
         UpdateSiteRequest: {
             domain?: string | null;
+            logoUrl?: string | null;
             mediaSettings?: Record<string, never> | null;
             name?: string | null;
             revalidateUrl?: string | null;
@@ -1512,6 +1538,38 @@ export interface operations {
             };
             /** @description Forbidden */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    getBranding: {
+        parameters: {
+            query: {
+                /** @description Site domain, e.g. example.com */
+                domain: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SiteBranding"];
+                };
+            };
+            /** @description Not Found */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

@@ -580,6 +580,51 @@
         ]
       }
     },
+    "/v1/management/branding": {
+      "get": {
+        "tags": [
+          "management"
+        ],
+        "summary": "Public site brand by domain",
+        "operationId": "getBranding",
+        "parameters": [
+          {
+            "name": "domain",
+            "in": "query",
+            "description": "Site domain, e.g. example.com",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SiteBranding"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {}
+        ]
+      }
+    },
     "/v1/management/me": {
       "get": {
         "tags": [
@@ -4141,6 +4186,12 @@
             "type": "string",
             "format": "uuid"
           },
+          "logo_url": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "name": {
             "type": "string"
           },
@@ -4885,6 +4936,24 @@
           }
         }
       },
+      "SiteBranding": {
+        "type": "object",
+        "description": "Public brand of a site, shown on the admin login page of its admin.<domain> host.",
+        "required": [
+          "name"
+        ],
+        "properties": {
+          "logoUrl": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "name": {
+            "type": "string"
+          }
+        }
+      },
       "SiteInfo": {
         "type": "object",
         "required": [
@@ -4935,6 +5004,13 @@
           "id": {
             "type": "string",
             "format": "uuid"
+          },
+          "logoUrl": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Logo shown in the admin on the site's own admin.<domain> host (https URL)."
           },
           "mediaSettings": {
             "type": "object",
@@ -5015,6 +5091,12 @@
         "type": "object",
         "properties": {
           "domain": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "logoUrl": {
             "type": [
               "string",
               "null"
