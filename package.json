@@ -1,6 +1,6 @@
 {
   "name": "@euras-tech/cms-sdk",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "fetch-based client for the Asenfar CMS REST API (no React/Astro dependency)",
   "type": "module",
   "license": "UNLICENSED",
@@ -34,5 +34,6 @@
     "openapi-typescript": "7.13.0",
     "typescript": "5.9.3",
     "vitest": "5.0.3"
-  }
+  },
+  "packageManager": "pnpm@10.31.0"
 }
