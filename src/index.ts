@@ -1,12 +1,16 @@
 import type { components } from './generated/schema.js';
 
+/** Path segment encoding: ids/slugs never escape their URL segment (e.g. `../`). */
+const enc = encodeURIComponent;
+
 export type Schemas = components['schemas'];
 export type PageDocument = Schemas['PageDocument'];
 export type ReleasePointer = Schemas['ReleasePointer'];
 export type RouteList = Schemas['RouteList'];
 export type DraftPage = Schemas['DraftPage'];
 export type PublishResult = Schemas['PublishResult'];
-export type MeResponse = Schemas['MeResponse'];
+export type MeSite = Schemas['MeSite'] & { domain?: string | null; site_url?: string | null };
+export type MeResponse = Omit<Schemas['MeResponse'], 'sites'> & { sites: MeSite[]; email?: string };
 export type PageList = Schemas['PageList'];
 export type MediaUploaded = Schemas['MediaUploaded'];
 export type CreateSiteRequest = Schemas['CreateSiteRequest'];
@@ -92,6 +96,9 @@ export function createDeliveryClient(o: DeliveryOptions) {
       return get<PageDocument>(`/pages?${p}`);
     },
     routes: (q: { release?: string } = {}) => get<RouteList>(`/routes${q.release ? `?release=${q.release}` : ''}`),
+    /** Published documents of a collection (data as authored in the admin). */
+    documents: <T = Record<string, unknown>>(collection: string) =>
+      get<{ items: { id: string; locale: string; data: T }[] }>(`/collections/${enc(collection)}/documents`),
     /** Raw media response (bytes) for a media id referenced by `release`. */
     media: async (id: string, release: string) =>
       send(f, `${base}/media/${id}?release=${release}`, { method: 'GET', headers: { authorization: `Bearer ${o.token}` } }),
@@ -127,7 +134,7 @@ export function createManagementClient(o: ManagementOptions) {
     else if (body !== undefined) init.body = JSON.stringify(body);
     return read<T>(await send(f, `${base}${path}`, init));
   };
-  const site = (id: string) => `/sites/${id}`;
+  const site = (id: string) => `/sites/${enc(id)}`;
   return {
     async login(email: string, password: string) {
       const r = await call<Schemas['LoginResponse']>('POST', '/auth/login', { email, password });
@@ -165,6 +172,22 @@ export function createManagementClient(o: ManagementOptions) {
       (await call<MediaUploaded>('POST', `${site(siteId)}/media`, undefined, { 'content-type': file.type, ...(name ? { 'x-filename': name } : {}) }, file)).data,
     previewToken: async (siteId: string) => (await call<Schemas['PreviewToken']>('POST', `${site(siteId)}/preview-tokens`, {})).data,
     createSite: async (body: Schemas['CreateSiteRequest']) => (await call<Schemas['CreateSiteResponse']>('POST', '/sites', body)).data,
+    /** Site settings (site admin or super). */
+    getSite: async (siteId: string) => (await call<SiteSettings>('GET', site(siteId))).data,
+    updateSite: async (siteId: string, body: { name?: string; domain?: string; siteUrl?: string; revalidateUrl?: string; mediaSettings?: MediaSettings }) =>
+      (await call<SiteSettings>('PUT', site(siteId), body)).data,
+    addMember: async (siteId: string, body: { email: string; displayName: string; password: string; role: 'admin' | 'editor'; canPublish: boolean }) =>
+      (await call<unknown>('POST', `${site(siteId)}/members`, body)).data,
+    /** Mint a delivery token for the site's renderer; the plain `token` is only returned here. */
+    createDeliveryToken: async (siteId: string, name?: string) =>
+      (await call<{ id: string; name: string; token: string }>('POST', `${site(siteId)}/delivery-tokens`, name ? { name } : {})).data,
+    listDeliveryTokens: async (siteId: string) =>
+      (await call<{ items: DeliveryTokenInfo[] }>('GET', `${site(siteId)}/delivery-tokens`)).data,
+    revokeDeliveryToken: async (siteId: string, tokenId: string) => {
+      await call<undefined>('DELETE', `${site(siteId)}/delivery-tokens/${enc(tokenId)}`);
+    },
+    /** Same-origin URL of a media item's bytes (session auth). */
+    mediaContentUrl: (siteId: string, mediaId: string) => `${base}${site(siteId)}/media/${mediaId}/content`,
 
     // ── Collections ──
     listCollections: async (siteId: string) =>
@@ -172,25 +195,29 @@ export function createManagementClient(o: ManagementOptions) {
     createCollection: async (siteId: string, body: CreateCollectionBody) =>
       (await call<CollectionDef>('POST', `${site(siteId)}/collections`, body)).data,
     updateCollection: async (siteId: string, slug: string, body: UpdateCollectionBody) =>
-      (await call<CollectionDef>('PUT', `${site(siteId)}/collections/${slug}`, body)).data,
+      (await call<CollectionDef>('PUT', `${site(siteId)}/collections/${enc(slug)}`, body)).data,
+    /** 409 `collection_not_empty` while the collection still has documents. */
+    deleteCollection: async (siteId: string, slug: string) => {
+      await call<undefined>('DELETE', `${site(siteId)}/collections/${enc(slug)}`);
+    },
 
     // ── Documents ──
     listDocuments: async (siteId: string, collectionSlug: string) =>
-      (await call<{ items: DocumentSummary[] }>('GET', `${site(siteId)}/collections/${collectionSlug}/documents`)).data,
+      (await call<{ items: DocumentSummary[] }>('GET', `${site(siteId)}/collections/${enc(collectionSlug)}/documents`)).data,
     createDocument: async (siteId: string, collectionSlug: string, body: { locale?: string; data: Record<string, unknown> }) => {
-      const r = await call<DocumentDraft>('POST', `${site(siteId)}/collections/${collectionSlug}/documents`, body);
+      const r = await call<DocumentDraft>('POST', `${site(siteId)}/collections/${enc(collectionSlug)}/documents`, body);
       return { data: r.data, etag: r.etag ?? '' };
     },
     getDocument: async (siteId: string, collectionSlug: string, docId: string) => {
-      const r = await call<DocumentDraft>('GET', `${site(siteId)}/collections/${collectionSlug}/documents/${docId}`);
+      const r = await call<DocumentDraft>('GET', `${site(siteId)}/collections/${enc(collectionSlug)}/documents/${enc(docId)}`);
       return { data: r.data, etag: r.etag ?? '' };
     },
     saveDocument: async (siteId: string, collectionSlug: string, docId: string, ifMatch: string, body: { data: Record<string, unknown>; status?: string }) => {
-      const r = await call<{ etag: string }>('PUT', `${site(siteId)}/collections/${collectionSlug}/documents/${docId}`, body, { 'if-match': ifMatch });
+      const r = await call<{ etag: string }>('PUT', `${site(siteId)}/collections/${enc(collectionSlug)}/documents/${enc(docId)}`, body, { 'if-match': ifMatch });
       return { etag: r.etag ?? r.data.etag };
     },
     deleteDocument: async (siteId: string, collectionSlug: string, docId: string) => {
-      await call<undefined>('DELETE', `${site(siteId)}/collections/${collectionSlug}/documents/${docId}`);
+      await call<undefined>('DELETE', `${site(siteId)}/collections/${enc(collectionSlug)}/documents/${enc(docId)}`);
     },
   };
 }
@@ -205,6 +232,7 @@ export interface CollectionDef {
   fields: FieldDef[];
   settings: Record<string, unknown>;
   sortOrder: number;
+  document_count?: number;
 }
 
 export interface FieldDef {
@@ -231,6 +259,31 @@ export interface UpdateCollectionBody {
   settings?: Record<string, unknown>;
 }
 
+export interface MediaSettings {
+  maxUploadBytes?: number;
+  maxWidth?: number;
+  maxHeight?: number;
+  convertToWebp?: boolean;
+  webpQuality?: number;
+}
+
+export interface SiteSettings {
+  id: string;
+  slug: string;
+  name: string;
+  domain: string | null;
+  siteUrl: string | null;
+  revalidateUrl: string | null;
+  mediaSettings?: MediaSettings;
+}
+
+export interface DeliveryTokenInfo {
+  id: string;
+  name: string;
+  createdAt: string;
+  revokedAt: string | null;
+}
+
 export interface DocumentSummary {
   id: string;
   locale: string;
@@ -239,6 +292,8 @@ export interface DocumentSummary {
   createdAt: string;
   updatedAt: string;
   title?: string;
+  publishedRev?: number | null;
+  hasUnpublishedChanges?: boolean;
 }
 
 export interface DocumentDraft {
@@ -249,4 +304,9 @@ export interface DocumentDraft {
   data: Record<string, unknown>;
   createdAt: string;
   updatedAt: string;
+  publishedRev?: number | null;
+  hasUnpublishedChanges?: boolean;
 }
+export * from './content.js';
+export * from './page-cache.js';
+export * from './editor-bridge.js';

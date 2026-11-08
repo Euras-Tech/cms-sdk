@@ -6,11 +6,19 @@
   "license": "UNLICENSED",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
-  "exports": { ".": { "types": "./dist/index.d.ts", "default": "./dist/index.js" } },
-  "files": ["dist", "openapi.json"],
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "openapi.json"
+  ],
   "repository": {
     "type": "git",
-    "url": "https://github.com/Euras-Tech/cms-sdk.git"
+    "url": "git+https://github.com/Euras-Tech/cms-sdk.git"
   },
   "publishConfig": {
     "registry": "https://npm.pkg.github.com"
@@ -22,5 +30,9 @@
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "vitest run"
   },
-  "devDependencies": { "openapi-typescript": "7.13.0" }
+  "devDependencies": {
+    "openapi-typescript": "7.13.0",
+    "typescript": "5.9.3",
+    "vitest": "5.0.3"
+  }
 }

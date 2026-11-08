@@ -78,4 +78,17 @@ describe('management client', () => {
     expect(err.code).toBe('revision_conflict');
     expect(err.extra.current_etag).toBe('"5"');
   });
+
+  it('encodes path segments of site config endpoints', async () => {
+    const s = stub([{ status: 201, body: { id: 't1', name: 'n', token: 'secret' } }, { status: 204 }, { status: 204 }]);
+    const c = createManagementClient({ baseUrl: '', fetch: s.fetch });
+    expect((await c.createDeliveryToken(SITE)).token).toBe('secret');
+    await c.revokeDeliveryToken(SITE, 'a/b');
+    await c.deleteCollection(SITE, 'x y');
+    expect(s.calls.map((x) => `${x.init.method} ${x.url}`)).toEqual([
+      `POST /v1/management/sites/${SITE}/delivery-tokens`,
+      `DELETE /v1/management/sites/${SITE}/delivery-tokens/a%2Fb`,
+      `DELETE /v1/management/sites/${SITE}/collections/x%20y`,
+    ]);
+  });
 });
