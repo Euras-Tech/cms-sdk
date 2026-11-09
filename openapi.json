@@ -625,6 +625,62 @@
         ]
       }
     },
+    "/v1/management/branding/logo/{site}": {
+      "get": {
+        "tags": [
+          "management"
+        ],
+        "summary": "Public site logo file",
+        "operationId": "getBrandingLogo",
+        "parameters": [
+          {
+            "name": "site",
+            "in": "path",
+            "description": "Site id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Image bytes",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "$ref": "#/components/schemas/BinaryFile"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {}
+        ]
+      }
+    },
     "/v1/management/me": {
       "get": {
         "tags": [
@@ -2051,6 +2107,81 @@
           },
           "404": {
             "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "csrf": [],
+            "session": []
+          }
+        ]
+      }
+    },
+    "/v1/management/sites/{site}/logo": {
+      "put": {
+        "tags": [
+          "management"
+        ],
+        "summary": "Upload the site logo",
+        "operationId": "uploadSiteLogo",
+        "parameters": [
+          {
+            "name": "site",
+            "in": "path",
+            "description": "Site id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "description": "Raw image bytes (png, jpeg, gif, webp); the Content-Type must match the content",
+          "content": {
+            "image/png": {
+              "schema": {
+                "type": "array",
+                "items": {
+                  "type": "integer",
+                  "format": "int32",
+                  "minimum": 0
+                }
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SiteSettings"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "media_invalid",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -4169,9 +4300,14 @@
           "name",
           "organization_id",
           "role",
-          "can_publish"
+          "can_publish",
+          "admin_menu_visible"
         ],
         "properties": {
+          "admin_menu_visible": {
+            "type": "boolean",
+            "description": "False when a super admin hid the Administration menu from this site's admins."
+          },
           "can_publish": {
             "type": "boolean"
           },
@@ -4992,15 +5128,25 @@
           "id",
           "slug",
           "name",
+          "deliveryTokensVisible",
+          "adminMenuVisible",
           "mediaSettings"
         ],
         "properties": {
+          "adminMenuVisible": {
+            "type": "boolean",
+            "description": "Whether the site's own admins get the Administration menu (set by a super admin)."
+          },
           "cloudflareZoneId": {
             "type": [
               "string",
               "null"
             ],
             "description": "Cloudflare zone whose edge cache is purged when the site publishes (super admin only)."
+          },
+          "deliveryTokensVisible": {
+            "type": "boolean",
+            "description": "Whether the site's own admins see and manage delivery tokens (set by a super admin)."
           },
           "domain": {
             "type": [
@@ -5097,9 +5243,21 @@
       "UpdateSiteRequest": {
         "type": "object",
         "properties": {
+          "adminMenuVisible": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
           "cloudflareZoneId": {
             "type": [
               "string",
+              "null"
+            ]
+          },
+          "deliveryTokensVisible": {
+            "type": [
+              "boolean",
               "null"
             ]
           },

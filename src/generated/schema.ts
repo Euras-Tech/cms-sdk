@@ -208,6 +208,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/management/branding/logo/{site}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Public site logo file */
+        get: operations["getBrandingLogo"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/management/me": {
         parameters: {
             query?: never;
@@ -380,6 +397,23 @@ export interface paths {
         post?: never;
         /** Revoke a delivery token */
         delete: operations["revokeDeliveryToken"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/management/sites/{site}/logo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Upload the site logo */
+        put: operations["uploadSiteLogo"];
+        post?: never;
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -855,6 +889,8 @@ export interface components {
             user_id: string;
         };
         MeSite: {
+            /** @description False when a super admin hid the Administration menu from this site's admins. */
+            admin_menu_visible: boolean;
             can_publish: boolean;
             /** @description Public domain, e.g. example.com */
             domain?: string | null;
@@ -1099,8 +1135,12 @@ export interface components {
         /** @enum {string} */
         SiteRole: "admin" | "editor" | "reader";
         SiteSettings: {
+            /** @description Whether the site's own admins get the Administration menu (set by a super admin). */
+            adminMenuVisible: boolean;
             /** @description Cloudflare zone whose edge cache is purged when the site publishes (super admin only). */
             cloudflareZoneId?: string | null;
+            /** @description Whether the site's own admins see and manage delivery tokens (set by a super admin). */
+            deliveryTokensVisible: boolean;
             domain?: string | null;
             /** Format: uuid */
             id: string;
@@ -1125,7 +1165,9 @@ export interface components {
             settings?: Record<string, never> | null;
         };
         UpdateSiteRequest: {
+            adminMenuVisible?: boolean | null;
             cloudflareZoneId?: string | null;
+            deliveryTokensVisible?: boolean | null;
             domain?: string | null;
             logoUrl?: string | null;
             mediaSettings?: Record<string, never> | null;
@@ -1573,6 +1615,47 @@ export interface operations {
             };
             /** @description Not Found */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    getBrandingLogo: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Site id */
+                site: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Image bytes */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/octet-stream": components["schemas"]["BinaryFile"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -2558,6 +2641,52 @@ export interface operations {
             };
             /** @description Not Found */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    uploadSiteLogo: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Site id */
+                site: string;
+            };
+            cookie?: never;
+        };
+        /** @description Raw image bytes (png, jpeg, gif, webp); the Content-Type must match the content */
+        requestBody: {
+            content: {
+                "image/png": number[];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SiteSettings"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description media_invalid */
+            422: {
                 headers: {
                     [name: string]: unknown;
                 };

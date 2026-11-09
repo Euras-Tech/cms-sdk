@@ -187,7 +187,7 @@ export function createManagementClient(o: ManagementOptions) {
     createSite: async (body: Schemas['CreateSiteRequest']) => (await call<Schemas['CreateSiteResponse']>('POST', '/sites', body)).data,
     /** Site settings (site admin or super). */
     getSite: async (siteId: string) => (await call<SiteSettings>('GET', site(siteId))).data,
-    updateSite: async (siteId: string, body: { name?: string; domain?: string; siteUrl?: string; revalidateUrl?: string; logoUrl?: string; cloudflareZoneId?: string; mediaSettings?: MediaSettings }) =>
+    updateSite: async (siteId: string, body: { name?: string; domain?: string; siteUrl?: string; revalidateUrl?: string; logoUrl?: string; cloudflareZoneId?: string; deliveryTokensVisible?: boolean; adminMenuVisible?: boolean; mediaSettings?: MediaSettings }) =>
       (await call<SiteSettings>('PUT', site(siteId), body)).data,
     addMember: async (siteId: string, body: AddMemberRequest) =>
       (await call<AddMemberResult>('POST', `${site(siteId)}/members`, body)).data,
@@ -307,6 +307,8 @@ export interface SiteSettings {
   revalidateUrl: string | null;
   logoUrl: string | null;
   cloudflareZoneId: string | null;
+  deliveryTokensVisible: boolean;
+  adminMenuVisible: boolean;
   mediaSettings?: MediaSettings;
 }
 
