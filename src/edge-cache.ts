@@ -1,7 +1,8 @@
-// Full-page HTML cache on the Cloudflare edge (Workers Cache API), purged globally by tag through the
-// Cloudflare API. Why not memory: a Worker runs many isolates, each with its own memory, and a webhook only
-// reaches one. The edge cache is shared by every isolate of a datacenter, and one purge call clears them all.
-// Cost per visit: one cache lookup, no CMS call. Wire `cloudflarePurge(...)` to the content client's `onInvalidate`.
+// Full-page HTML cache on the Cloudflare edge (Workers Cache API). Pages carry Cache-Tags `cms` and
+// `cms:<collection>`; the CMS backend worker purges them globally through the Cloudflare API on publish.
+// Why not memory: a Worker runs many isolates, each with its own memory, and a webhook only reaches one.
+// The edge cache is shared by every isolate of a datacenter and one purge clears them all.
+// Cost per visit: one cache lookup, no CMS call.
 import type { ReadTracker } from './content.js';
 import { etagMatches, strongEtag } from './page-cache.js';
 
@@ -78,16 +79,3 @@ export function createEdgeCache(o: EdgeCacheOptions = {}) {
 }
 
 export type EdgeCache = ReturnType<typeof createEdgeCache>;
-
-/** Purge by Cache-Tag for the whole Cloudflare zone, in every datacenter. Throws if Cloudflare refuses (the webhook then answers 502 and the CMS retries). */
-export function cloudflarePurge(o: { zoneId: string; token: string; fetch?: typeof globalThis.fetch }) {
-  const f = o.fetch ?? globalThis.fetch.bind(globalThis);
-  return async (collection?: string): Promise<void> => {
-    const res = await f(`https://api.cloudflare.com/client/v4/zones/${o.zoneId}/purge_cache`, {
-      method: 'POST',
-      headers: { authorization: `Bearer ${o.token}`, 'content-type': 'application/json' },
-      body: JSON.stringify({ tags: [collection ? collectionTag(collection) : ALL_TAG] }),
-    });
-    if (!res.ok) throw new Error(`Cloudflare purge: HTTP ${res.status}`);
-  };
-}

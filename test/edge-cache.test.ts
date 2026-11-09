@@ -1,7 +1,7 @@
 import { createHmac } from 'node:crypto';
 import { describe, expect, it, vi } from 'vitest';
 import { createContentClient } from '../src/content.js';
-import { cloudflarePurge, createEdgeCache } from '../src/edge-cache.js';
+import { createEdgeCache } from '../src/edge-cache.js';
 
 // Minimal Cache: URL-keyed map, like the Workers Cache API for GETs.
 function fakeCache() {
@@ -61,21 +61,6 @@ describe('edge cache', () => {
     await ec.handle(get(), render);
     await ec.handle(get(), render);
     expect(render).toHaveBeenCalledTimes(2);
-  });
-});
-
-describe('cloudflarePurge', () => {
-  it('posts the collection tag (or the all-pages tag) and throws on refusal', async () => {
-    const f = vi.fn(async () => new Response('{}', { status: 200 }));
-    const purge = cloudflarePurge({ zoneId: 'z1', token: 't', fetch: f as never });
-    await purge('contact');
-    await purge();
-    const calls = f.mock.calls as unknown as [string, RequestInit][];
-    expect(calls[0][0]).toBe('https://api.cloudflare.com/client/v4/zones/z1/purge_cache');
-    expect(JSON.parse(calls[0][1].body as string)).toEqual({ tags: ['cms:contact'] });
-    expect(JSON.parse(calls[1][1].body as string)).toEqual({ tags: ['cms'] });
-    const bad = cloudflarePurge({ zoneId: 'z1', token: 't', fetch: (async () => new Response('', { status: 429 })) as never });
-    await expect(bad('x')).rejects.toThrow('HTTP 429');
   });
 });
 
