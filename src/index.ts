@@ -342,3 +342,4 @@ export interface DocumentDraft {
 export * from './content.js';
 export * from './page-cache.js';
 export * from './editor-bridge.js';
+export * from './edge-cache.js';

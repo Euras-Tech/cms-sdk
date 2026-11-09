@@ -12,10 +12,15 @@ export interface ContentOptions {
   /**
    * Freshness window of the in-memory cache; stale entries are served while refreshing. Default 3600:
    * freshness comes from revalidation webhooks, the TTL is only the safety net for a lost webhook.
+   * 0 disables the in-memory cache (every read hits the API, concurrent reads share one call): use it when
+   * a page cache in front already holds the result and instances can't be purged together (Workers).
    */
   ttlSeconds?: number;
-  /** Called after an invalidation: the changed collection, or undefined for "everything" (e.g. pageCache.purge). */
-  onInvalidate?: (collection?: string) => void;
+  /**
+   * Called after an invalidation: the changed collection, or undefined for "everything" (e.g. pageCache.purge).
+   * The webhook awaits it and answers 502 if it throws, so the CMS retries the delivery.
+   */
+  onInvalidate?: (collection?: string) => void | Promise<void>;
   fetch?: typeof globalThis.fetch;
 }
 
@@ -103,7 +108,10 @@ export function createContentClient(o: ContentOptions) {
     const g = gen(slug);
     const p: Promise<ContentDoc[]> = load(slug)
       .then((items) => {
-        if (g === gen(slug)) { cache.set(slug, { at: Date.now(), items }); lastGood.delete(slug); }
+        if (g === gen(slug)) {
+          if (ttl > 0) { cache.set(slug, { at: Date.now(), items }); lastGood.delete(slug); }
+          else lastGood.set(slug, items); // no memory cache: keep the last answer for CMS outages
+        }
         return items;
       })
       .finally(() => {
@@ -113,8 +121,8 @@ export function createContentClient(o: ContentOptions) {
     return p;
   }
 
-  /** Drops one collection (or everything) from the cache and notifies `onInvalidate`. */
-  function invalidate(slug?: string) {
+  /** Drops one collection (or everything) from the cache. */
+  function clear(slug?: string) {
     if (slug) {
       const old = cache.get(slug);
       if (old) lastGood.set(slug, old.items);
@@ -127,7 +135,12 @@ export function createContentClient(o: ContentOptions) {
       cache.clear();
       inflight.clear();
     }
-    o.onInvalidate?.(slug);
+  }
+
+  /** Drops one collection (or everything) from the cache and notifies `onInvalidate`. */
+  function invalidate(slug?: string) {
+    clear(slug);
+    return o.onInvalidate?.(slug);
   }
 
   async function collection<T = Record<string, unknown>>(slug: string, opts: ReadOptions & { defaults?: T[] } = {}): Promise<ContentDoc<T>[]> {
@@ -139,7 +152,7 @@ export function createContentClient(o: ContentOptions) {
         console.warn(`[cms] preview read failed, serving published content: ${(e as Error).message}`);
       }
     }
-    const entry = cache.get(slug);
+    const entry = ttl > 0 ? cache.get(slug) : undefined;
     if (entry) {
       if (Date.now() - entry.at > ttl && !inflight.has(slug)) refresh(slug).catch((e) => console.warn(`[cms] ${e.message}`));
       return entry.items as ContentDoc<T>[];
@@ -188,7 +201,14 @@ export function createContentClient(o: ContentOptions) {
       seen.add(eventId);
       if (seen.size > 1000) seen.delete(seen.values().next().value!);
     }
-    invalidate(target);
+    clear(target);
+    try {
+      await o.onInvalidate?.(target);
+    } catch (e) {
+      if (eventId) seen.delete(eventId); // the retry must not be taken for a duplicate
+      console.warn(`[cms] invalidation failed: ${(e as Error).message}`);
+      return Response.json({ error: 'invalidation failed' }, { status: 502 });
+    }
     return Response.json({ ok: true });
   }
 
