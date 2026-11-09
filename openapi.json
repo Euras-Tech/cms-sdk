@@ -4995,6 +4995,13 @@
           "mediaSettings"
         ],
         "properties": {
+          "cloudflareZoneId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Cloudflare zone whose edge cache is purged when the site publishes (super admin only)."
+          },
           "domain": {
             "type": [
               "string",
@@ -5090,6 +5097,12 @@
       "UpdateSiteRequest": {
         "type": "object",
         "properties": {
+          "cloudflareZoneId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "domain": {
             "type": [
               "string",

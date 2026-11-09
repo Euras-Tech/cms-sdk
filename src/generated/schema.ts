@@ -1099,6 +1099,8 @@ export interface components {
         /** @enum {string} */
         SiteRole: "admin" | "editor" | "reader";
         SiteSettings: {
+            /** @description Cloudflare zone whose edge cache is purged when the site publishes (super admin only). */
+            cloudflareZoneId?: string | null;
             domain?: string | null;
             /** Format: uuid */
             id: string;
@@ -1123,6 +1125,7 @@ export interface components {
             settings?: Record<string, never> | null;
         };
         UpdateSiteRequest: {
+            cloudflareZoneId?: string | null;
             domain?: string | null;
             logoUrl?: string | null;
             mediaSettings?: Record<string, never> | null;
