@@ -889,6 +889,8 @@ export interface components {
             user_id: string;
         };
         MeSite: {
+            /** @description Per-section switches `{collections, members, audit}` (missing key = on) set by a super admin. */
+            admin_features: Record<string, never>;
             /** @description False when a super admin hid the Administration menu from this site's admins. */
             admin_menu_visible: boolean;
             can_publish: boolean;
@@ -1135,6 +1137,8 @@ export interface components {
         /** @enum {string} */
         SiteRole: "admin" | "editor" | "reader";
         SiteSettings: {
+            /** @description Per-section switches `{collections, members, audit}` (missing key = on). */
+            adminFeatures: Record<string, never>;
             /** @description Whether the site's own admins get the Administration menu (set by a super admin). */
             adminMenuVisible: boolean;
             /** @description Cloudflare zone whose edge cache is purged when the site publishes (super admin only). */
@@ -1165,6 +1169,8 @@ export interface components {
             settings?: Record<string, never> | null;
         };
         UpdateSiteRequest: {
+            /** @description `{collections?, members?, audit?}` booleans (super admin only). */
+            adminFeatures?: Record<string, never> | null;
             adminMenuVisible?: boolean | null;
             cloudflareZoneId?: string | null;
             deliveryTokensVisible?: boolean | null;

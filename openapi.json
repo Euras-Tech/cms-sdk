@@ -4301,9 +4301,14 @@
           "organization_id",
           "role",
           "can_publish",
-          "admin_menu_visible"
+          "admin_menu_visible",
+          "admin_features"
         ],
         "properties": {
+          "admin_features": {
+            "type": "object",
+            "description": "Per-section switches `{collections, members, audit}` (missing key = on) set by a super admin."
+          },
           "admin_menu_visible": {
             "type": "boolean",
             "description": "False when a super admin hid the Administration menu from this site's admins."
@@ -5130,9 +5135,14 @@
           "name",
           "deliveryTokensVisible",
           "adminMenuVisible",
+          "adminFeatures",
           "mediaSettings"
         ],
         "properties": {
+          "adminFeatures": {
+            "type": "object",
+            "description": "Per-section switches `{collections, members, audit}` (missing key = on)."
+          },
           "adminMenuVisible": {
             "type": "boolean",
             "description": "Whether the site's own admins get the Administration menu (set by a super admin)."
@@ -5243,6 +5253,13 @@
       "UpdateSiteRequest": {
         "type": "object",
         "properties": {
+          "adminFeatures": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "description": "`{collections?, members?, audit?}` booleans (super admin only)."
+          },
           "adminMenuVisible": {
             "type": [
               "boolean",

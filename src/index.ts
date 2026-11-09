@@ -9,7 +9,9 @@ export type ReleasePointer = Schemas['ReleasePointer'];
 export type RouteList = Schemas['RouteList'];
 export type DraftPage = Schemas['DraftPage'];
 export type PublishResult = Schemas['PublishResult'];
-export type MeSite = Schemas['MeSite'];
+/** Administration sections a super admin can hide from a site's admins; missing key = on. */
+export type AdminFeatures = { collections?: boolean; members?: boolean; audit?: boolean };
+export type MeSite = Omit<Schemas['MeSite'], 'admin_features'> & { admin_features: AdminFeatures };
 export type MeResponse = Schemas['MeResponse'];
 export type AddMemberRequest = Schemas['AddMemberRequest'];
 export type AddMemberResult = Schemas['AddMemberResult'];
@@ -187,7 +189,7 @@ export function createManagementClient(o: ManagementOptions) {
     createSite: async (body: Schemas['CreateSiteRequest']) => (await call<Schemas['CreateSiteResponse']>('POST', '/sites', body)).data,
     /** Site settings (site admin or super). */
     getSite: async (siteId: string) => (await call<SiteSettings>('GET', site(siteId))).data,
-    updateSite: async (siteId: string, body: { name?: string; domain?: string; siteUrl?: string; revalidateUrl?: string; logoUrl?: string; cloudflareZoneId?: string; deliveryTokensVisible?: boolean; adminMenuVisible?: boolean; mediaSettings?: MediaSettings }) =>
+    updateSite: async (siteId: string, body: { name?: string; domain?: string; siteUrl?: string; revalidateUrl?: string; logoUrl?: string; cloudflareZoneId?: string; deliveryTokensVisible?: boolean; adminMenuVisible?: boolean; adminFeatures?: AdminFeatures; mediaSettings?: MediaSettings }) =>
       (await call<SiteSettings>('PUT', site(siteId), body)).data,
     addMember: async (siteId: string, body: AddMemberRequest) =>
       (await call<AddMemberResult>('POST', `${site(siteId)}/members`, body)).data,
@@ -309,6 +311,7 @@ export interface SiteSettings {
   cloudflareZoneId: string | null;
   deliveryTokensVisible: boolean;
   adminMenuVisible: boolean;
+  adminFeatures: AdminFeatures;
   mediaSettings?: MediaSettings;
 }
 
