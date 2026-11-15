@@ -1154,6 +1154,8 @@ export interface components {
             mediaSettings: Record<string, never>;
             name: string;
             revalidateUrl?: string | null;
+            /** @description Seed runner ledger `{"<migration file>": <ops done>}`. */
+            seedState: Record<string, never>;
             siteUrl?: string | null;
             slug: string;
         };
@@ -1179,6 +1181,8 @@ export interface components {
             mediaSettings?: Record<string, never> | null;
             name?: string | null;
             revalidateUrl?: string | null;
+            /** @description Seed runner ledger `{"<migration file>": <ops done>}` (super admin only). */
+            seedState?: Record<string, never> | null;
             siteUrl?: string | null;
         };
     };
