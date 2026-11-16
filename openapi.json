@@ -183,6 +183,15 @@
               "type": "string",
               "format": "uuid"
             }
+          },
+          {
+            "name": "f",
+            "in": "query",
+            "description": "`jpg` for the JPG fallback",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -3470,6 +3479,15 @@
             "schema": {
               "type": "string",
               "format": "uuid"
+            }
+          },
+          {
+            "name": "f",
+            "in": "query",
+            "description": "`jpg` for the JPG fallback",
+            "required": false,
+            "schema": {
+              "type": "string"
             }
           }
         ],
