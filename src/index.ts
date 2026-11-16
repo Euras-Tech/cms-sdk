@@ -313,6 +313,8 @@ export interface SiteSettings {
   adminMenuVisible: boolean;
   adminFeatures: AdminFeatures;
   mediaSettings?: MediaSettings;
+  /** Seed runner ledger: migration file → ops done. */
+  seedState?: Record<string, number>;
 }
 
 export interface DeliveryTokenInfo {

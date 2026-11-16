@@ -5136,7 +5136,8 @@
           "deliveryTokensVisible",
           "adminMenuVisible",
           "adminFeatures",
-          "mediaSettings"
+          "mediaSettings",
+          "seedState"
         ],
         "properties": {
           "adminFeatures": {
@@ -5187,6 +5188,10 @@
               "string",
               "null"
             ]
+          },
+          "seedState": {
+            "type": "object",
+            "description": "Seed runner ledger `{\"<migration file>\": <ops done>}`."
           },
           "siteUrl": {
             "type": [
@@ -5307,6 +5312,13 @@
               "string",
               "null"
             ]
+          },
+          "seedState": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "description": "Seed runner ledger `{\"<migration file>\": <ops done>}` (super admin only)."
           },
           "siteUrl": {
             "type": [
