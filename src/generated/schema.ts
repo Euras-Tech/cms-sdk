@@ -242,6 +242,42 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/management/roles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List the role catalog */
+        get: operations["listRoles"];
+        put?: never;
+        /** Create a custom role (super admin) */
+        post: operations["createRole"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/management/roles/{key}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Change a role's label and permissions (super admin) */
+        put: operations["updateRole"];
+        post?: never;
+        /** Delete a custom role (super admin) */
+        delete: operations["deleteRole"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/management/sites": {
         parameters: {
             query?: never;
@@ -688,7 +724,8 @@ export interface components {
             displayName?: string;
             email: string;
             password?: string;
-            role: components["schemas"]["SiteRole"];
+            /** @description Role key from the roles catalog. */
+            role: string;
         };
         AddMemberResult: {
             canPublish: boolean;
@@ -902,8 +939,11 @@ export interface components {
             name: string;
             /** Format: uuid */
             organization_id: string;
-            /** @description admin | editor | reader */
+            /** @description Permission keys granted by the role (everything for a super admin). */
+            permissions: string[];
+            /** @description Role key (see the roles catalog; built-ins: admin | editor | reader) */
             role: string;
+            role_label: string;
             /** @description Public site URL used for preview, e.g. http://localhost:4400 */
             site_url?: string | null;
             slug: string;
@@ -954,7 +994,7 @@ export interface components {
         };
         MemberUpdate: {
             canPublish?: boolean | null;
-            role?: components["schemas"]["SiteRole"] | null;
+            role?: string | null;
         };
         NavItem: {
             href: string;
@@ -1134,8 +1174,29 @@ export interface components {
             name: string;
             navigation: components["schemas"]["NavItem"][];
         };
-        /** @enum {string} */
-        SiteRole: "admin" | "editor" | "reader";
+        SiteRoleBody: {
+            /** @description Only used on create. */
+            key?: string | null;
+            label: string;
+            permissions: string[];
+        };
+        /** @description A role in the global catalog: a named set of permission keys. */
+        SiteRoleInfo: {
+            /** @description Built-in roles (admin, editor, reader) can be edited but not deleted; admin keeps every permission. */
+            isSystem: boolean;
+            key: string;
+            label: string;
+            /**
+             * Format: int64
+             * @description Number of memberships (across all sites) using this role.
+             */
+            members: number;
+            /** @description read | preview | edit_content | publish | manage_site | collections | members | audit | tokens */
+            permissions: string[];
+        };
+        SiteRoleList: {
+            items: components["schemas"]["SiteRoleInfo"][];
+        };
         SiteSettings: {
             /** @description Per-section switches `{collections, members, audit}` (missing key = on). */
             adminFeatures: Record<string, never>;
@@ -1305,6 +1366,8 @@ export interface operations {
             query?: {
                 /** @description Release that references the media; without it any media of the site */
                 release?: string;
+                /** @description `jpg` for the JPG fallback */
+                f?: string;
             };
             header?: never;
             path: {
@@ -1695,6 +1758,224 @@ export interface operations {
             };
             /** @description Unauthorized */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    listRoles: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SiteRoleList"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    createRole: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SiteRoleBody"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SiteRoleInfo"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    updateRole: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Role key */
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SiteRoleBody"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SiteRoleInfo"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Admin must keep every permission; a site would lose its last admin */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    deleteRole: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Role key */
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Built-in role or still assigned */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -3550,7 +3831,10 @@ export interface operations {
     };
     previewMedia: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description `jpg` for the JPG fallback */
+                f?: string;
+            };
             header?: never;
             path: {
                 /** @description Site id */

@@ -21,6 +21,11 @@ export type CreateSiteRequest = Schemas['CreateSiteRequest'];
 export type CreateSiteResponse = Schemas['CreateSiteResponse'];
 export type Member = Schemas['Member'];
 export type MemberUpdate = Schemas['MemberUpdate'];
+export type SiteRoleInfo = Schemas['SiteRoleInfo'];
+export type SiteRoleBody = Schemas['SiteRoleBody'];
+/** Permission keys a role can hold; `manage_site` opens Administration, the last four gate its sections. */
+export const PERMISSIONS = ['read', 'preview', 'edit_content', 'publish', 'manage_site', 'collections', 'members', 'audit', 'tokens'] as const;
+export type Permission = (typeof PERMISSIONS)[number];
 export type AuditEntry = Schemas['AuditEntry'];
 export type AuditPage = Schemas['AuditPage'];
 export type SessionInfo = Schemas['SessionInfo'];
@@ -202,6 +207,16 @@ export function createManagementClient(o: ManagementOptions) {
     removeMember: async (siteId: string, userId: string) => {
       await call<undefined>('DELETE', `${site(siteId)}/members/${enc(userId)}`);
     },
+    /** Role catalog (any signed-in user). */
+    listRoles: async () => (await call<Schemas['SiteRoleList']>('GET', '/roles')).data,
+    /** Super admin. 409 `role_exists`. */
+    createRole: async (body: SiteRoleBody) => (await call<SiteRoleInfo>('POST', '/roles', body)).data,
+    /** Super admin. 409 when Admin would lose a permission or a site would lose its last admin. */
+    updateRole: async (key: string, body: Omit<SiteRoleBody, 'key'>) => (await call<SiteRoleInfo>('PUT', `/roles/${enc(key)}`, body)).data,
+    /** Super admin. 409 for built-ins or roles still assigned. */
+    deleteRole: async (key: string) => {
+      await call<undefined>('DELETE', `/roles/${enc(key)}`);
+    },
     /** Newest first; pass the previous page's `nextCursor` as `before`. */
     listAuditLog: async (siteId: string, q: { before?: number; limit?: number; action?: string } = {}) => {
       const p = new URLSearchParams();
@@ -273,7 +288,7 @@ export interface FieldDef {
   type: string;
   required: boolean;
   label: string;
-  admin?: { position?: string; width?: string };
+  admin?: { position?: string; width?: string; sizeHint?: string };
   [key: string]: unknown;
 }
 

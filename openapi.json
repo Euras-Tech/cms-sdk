@@ -183,6 +183,15 @@
               "type": "string",
               "format": "uuid"
             }
+          },
+          {
+            "name": "f",
+            "in": "query",
+            "description": "`jpg` for the JPG fallback",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -712,6 +721,284 @@
         },
         "security": [
           {
+            "session": []
+          }
+        ]
+      }
+    },
+    "/v1/management/roles": {
+      "get": {
+        "tags": [
+          "management"
+        ],
+        "summary": "List the role catalog",
+        "operationId": "listRoles",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SiteRoleList"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "management"
+        ],
+        "summary": "Create a custom role (super admin)",
+        "operationId": "createRole",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SiteRoleBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SiteRoleInfo"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "csrf": [],
+            "session": []
+          }
+        ]
+      }
+    },
+    "/v1/management/roles/{key}": {
+      "put": {
+        "tags": [
+          "management"
+        ],
+        "summary": "Change a role's label and permissions (super admin)",
+        "operationId": "updateRole",
+        "parameters": [
+          {
+            "name": "key",
+            "in": "path",
+            "description": "Role key",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SiteRoleBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SiteRoleInfo"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Admin must keep every permission; a site would lose its last admin",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "csrf": [],
+            "session": []
+          }
+        ]
+      },
+      "delete": {
+        "tags": [
+          "management"
+        ],
+        "summary": "Delete a custom role (super admin)",
+        "operationId": "deleteRole",
+        "parameters": [
+          {
+            "name": "key",
+            "in": "path",
+            "description": "Role key",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Deleted"
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Built-in role or still assigned",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "csrf": [],
             "session": []
           }
         ]
@@ -3471,6 +3758,15 @@
               "type": "string",
               "format": "uuid"
             }
+          },
+          {
+            "name": "f",
+            "in": "query",
+            "description": "`jpg` for the JPG fallback",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -3617,7 +3913,8 @@
             "type": "string"
           },
           "role": {
-            "$ref": "#/components/schemas/SiteRole"
+            "type": "string",
+            "description": "Role key from the roles catalog."
           }
         }
       },
@@ -4300,6 +4597,8 @@
           "name",
           "organization_id",
           "role",
+          "role_label",
+          "permissions",
           "can_publish",
           "admin_menu_visible",
           "admin_features"
@@ -4340,9 +4639,19 @@
             "type": "string",
             "format": "uuid"
           },
+          "permissions": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Permission keys granted by the role (everything for a super admin)."
+          },
           "role": {
             "type": "string",
-            "description": "admin | editor | reader"
+            "description": "Role key (see the roles catalog; built-ins: admin | editor | reader)"
+          },
+          "role_label": {
+            "type": "string"
           },
           "site_url": {
             "type": [
@@ -4517,13 +4826,9 @@
             ]
           },
           "role": {
-            "oneOf": [
-              {
-                "$ref": "#/components/schemas/SiteRole"
-              },
-              {
-                "type": "null"
-              }
+            "type": [
+              "string",
+              "null"
             ]
           }
         },
@@ -5119,13 +5424,81 @@
           }
         }
       },
-      "SiteRole": {
-        "type": "string",
-        "enum": [
-          "admin",
-          "editor",
-          "reader"
-        ]
+      "SiteRoleBody": {
+        "type": "object",
+        "required": [
+          "label",
+          "permissions"
+        ],
+        "properties": {
+          "key": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Only used on create."
+          },
+          "label": {
+            "type": "string"
+          },
+          "permissions": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "additionalProperties": false
+      },
+      "SiteRoleInfo": {
+        "type": "object",
+        "description": "A role in the global catalog: a named set of permission keys.",
+        "required": [
+          "key",
+          "label",
+          "permissions",
+          "isSystem",
+          "members"
+        ],
+        "properties": {
+          "isSystem": {
+            "type": "boolean",
+            "description": "Built-in roles (admin, editor, reader) can be edited but not deleted; admin keeps every permission."
+          },
+          "key": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]{1,31}$"
+          },
+          "label": {
+            "type": "string"
+          },
+          "members": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Number of memberships (across all sites) using this role."
+          },
+          "permissions": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "read | preview | edit_content | publish | manage_site | collections | members | audit | tokens"
+          }
+        }
+      },
+      "SiteRoleList": {
+        "type": "object",
+        "required": [
+          "items"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SiteRoleInfo"
+            }
+          }
+        }
       },
       "SiteSettings": {
         "type": "object",
