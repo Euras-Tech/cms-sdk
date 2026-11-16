@@ -1305,6 +1305,8 @@ export interface operations {
             query?: {
                 /** @description Release that references the media; without it any media of the site */
                 release?: string;
+                /** @description `jpg` for the JPG fallback */
+                f?: string;
             };
             header?: never;
             path: {
@@ -3550,7 +3552,10 @@ export interface operations {
     };
     previewMedia: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description `jpg` for the JPG fallback */
+                f?: string;
+            };
             header?: never;
             path: {
                 /** @description Site id */
