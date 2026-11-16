@@ -288,7 +288,7 @@ export interface FieldDef {
   type: string;
   required: boolean;
   label: string;
-  admin?: { position?: string; width?: string; sizeHint?: string };
+  admin?: { position?: string; width?: string; sizeHint?: string; editor?: string };
   [key: string]: unknown;
 }
 
