@@ -22,15 +22,15 @@
     "url": "git+https://github.com/Euras-Tech/cms-sdk.git"
   },
   "publishConfig": {
-    "registry": "https://registry.npmjs.org",
-    "access": "public"
+    "registry": "https://npm.pkg.github.com"
   },
   "scripts": {
     "gen": "openapi-typescript openapi.json -o src/generated/schema.ts",
     "gen:check": "openapi-typescript openapi.json -o /tmp/schema.check.ts && diff -q /tmp/schema.check.ts src/generated/schema.ts",
     "build": "tsc -p tsconfig.json",
     "typecheck": "tsc -p tsconfig.json --noEmit",
-    "test": "vitest run"
+    "test": "vitest run",
+    "prepare": "tsc -p tsconfig.json"
   },
   "devDependencies": {
     "openapi-typescript": "7.13.0",
