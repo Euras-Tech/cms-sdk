@@ -2,7 +2,10 @@
 // page's Origin against the site's URLs.
 import type { components } from './generated/schema.js';
 
-export type FormSubmitRequest = components['schemas']['FormSubmitRequest'];
+/** `extra`: form-specific fields (dates, guests...), up to 30 keys; the OpenAPI schema leaves it untyped. */
+export type FormSubmitRequest = Omit<components['schemas']['FormSubmitRequest'], 'extra'> & {
+  extra: Record<string, string | number | boolean>;
+};
 
 export interface SubmitFormOptions {
   apiUrl: string;
