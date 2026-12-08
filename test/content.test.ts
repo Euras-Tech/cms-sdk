@@ -57,6 +57,12 @@ describe('content client', () => {
     expect((await c.collection('home'))[0]!.data).toEqual({ title: 'v2' });
   });
 
+  it('keeps each document\'s locale', async () => {
+    const a = api();
+    const c = createContentClient({ apiUrl: 'https://cms.test', siteId: SITE, token: 't', fetch: a.fetch });
+    expect(await c.collection('home')).toEqual([{ id: 'd1', locale: 'fr', data: { title: 'v1' } }]);
+  });
+
   it('preview bypasses the cache and uses the preview token', async () => {
     const a = api();
     const c = createContentClient({ apiUrl: 'http://api', siteId: SITE, token: 'tok', fetch: a.fetch });

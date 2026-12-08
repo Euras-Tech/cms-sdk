@@ -32,6 +32,8 @@ export interface ReadTracker {
 
 export interface ContentDoc<T = Record<string, unknown>> {
   id: string;
+  /** Document locale (e.g. "en"); absent on defaults. */
+  locale?: string;
   data: T;
 }
 
@@ -99,7 +101,7 @@ export function createContentClient(o: ContentOptions) {
     });
     if (!res.ok) throw new Error(`CMS ${scope} ${slug}: HTTP ${res.status}`);
     const body = (await res.json()) as { items: ContentDoc[] };
-    return body.items.map(({ id, data }) => ({ id, data }));
+    return body.items.map(({ id, locale, data }) => ({ id, locale, data }));
   }
 
   function refresh(slug: string): Promise<ContentDoc[]> {
