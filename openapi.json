@@ -421,6 +421,96 @@
         ]
       }
     },
+    "/v1/forms/sites/{site}/submissions": {
+      "post": {
+        "tags": [
+          "forms"
+        ],
+        "summary": "Submit a public form (browser, no auth)",
+        "description": "Called from the site's pages with fetch. The `Origin` header must be the origin of the site's URL or https://[www.]<domain>; the response (429 included) carries `Access-Control-Allow-Origin` for it. Rate limited per client IP (`rate_limited`) and per site per UTC day (`daily_limit`). A filled honeypot (`website`) is accepted and dropped.",
+        "operationId": "submitForm",
+        "parameters": [
+          {
+            "name": "site",
+            "in": "path",
+            "description": "Site id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FormSubmitRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "description": "Accepted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FormReceived"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Origin not allowed",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Body over 16 KiB"
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited (per client or per site per day)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {}
+        ]
+      }
+    },
     "/v1/management/auth/login": {
       "post": {
         "tags": [
@@ -2411,6 +2501,469 @@
         ]
       }
     },
+    "/v1/management/sites/{site}/form-submissions": {
+      "get": {
+        "tags": [
+          "management"
+        ],
+        "summary": "Form submissions of a site, newest first",
+        "operationId": "listFormSubmissions",
+        "parameters": [
+          {
+            "name": "site",
+            "in": "path",
+            "description": "Site id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "description": "Only this status (new | pending | replied | spam | archived).",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "form",
+            "in": "query",
+            "description": "Only this form key.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "Page size (default 25).",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "default": 25,
+              "maximum": 100,
+              "minimum": 1
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "default": 0,
+              "minimum": 0
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FormSubmissionList"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ]
+      }
+    },
+    "/v1/management/sites/{site}/form-submissions/stats": {
+      "get": {
+        "tags": [
+          "management"
+        ],
+        "summary": "Lead counts for the dashboard (today, this week, per status, per form)",
+        "operationId": "formSubmissionStats",
+        "parameters": [
+          {
+            "name": "site",
+            "in": "path",
+            "description": "Site id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "tz",
+            "in": "query",
+            "description": "IANA time zone for \"today\" and \"this week\" (default UTC), e.g. `Africa/Casablanca`.",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 64
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FormStats"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ]
+      }
+    },
+    "/v1/management/sites/{site}/form-submissions/{id}": {
+      "get": {
+        "tags": [
+          "management"
+        ],
+        "summary": "One form submission",
+        "operationId": "getFormSubmission",
+        "parameters": [
+          {
+            "name": "site",
+            "in": "path",
+            "description": "Site id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Submission id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FormSubmission"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ]
+      },
+      "delete": {
+        "tags": [
+          "management"
+        ],
+        "summary": "Delete a spam or archived submission for good (audited)",
+        "operationId": "deleteFormSubmission",
+        "parameters": [
+          {
+            "name": "site",
+            "in": "path",
+            "description": "Site id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Submission id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Deleted"
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Not spam or archived",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "csrf": [],
+            "session": []
+          }
+        ]
+      },
+      "patch": {
+        "tags": [
+          "management"
+        ],
+        "summary": "Change a submission's status and/or internal note (audited)",
+        "operationId": "updateFormSubmission",
+        "parameters": [
+          {
+            "name": "site",
+            "in": "path",
+            "description": "Site id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Submission id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FormSubmissionUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FormSubmission"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "csrf": [],
+            "session": []
+          }
+        ]
+      }
+    },
     "/v1/management/sites/{site}/logo": {
       "put": {
         "tags": [
@@ -4358,6 +4911,13 @@
             "type": "string",
             "format": "date-time"
           },
+          "date": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The document's `date` field as stored (text, e.g. `2027-03-14`), null when absent; lets lists sort events."
+          },
           "etag": {
             "type": "string"
           },
@@ -4446,6 +5006,248 @@
           "pointer": {
             "type": "string",
             "description": "JSON pointer into the request body."
+          }
+        }
+      },
+      "FormCount": {
+        "type": "object",
+        "required": [
+          "form",
+          "label",
+          "count"
+        ],
+        "properties": {
+          "count": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "form": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          }
+        }
+      },
+      "FormReceived": {
+        "type": "object",
+        "required": [
+          "status"
+        ],
+        "properties": {
+          "status": {
+            "type": "string",
+            "description": "Always `received` (also for dropped spam, so bots learn nothing)."
+          }
+        }
+      },
+      "FormStats": {
+        "type": "object",
+        "required": [
+          "today",
+          "week",
+          "byStatus",
+          "forms"
+        ],
+        "properties": {
+          "byStatus": {
+            "type": "object",
+            "description": "Count per status (every status present, 0 when none)."
+          },
+          "forms": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FormCount"
+            },
+            "description": "Count per form key (spam excluded), most used first."
+          },
+          "today": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Received since midnight (in `tz`), spam excluded."
+          },
+          "week": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Received since Monday 00:00 (in `tz`), spam excluded."
+          }
+        }
+      },
+      "FormSubmission": {
+        "type": "object",
+        "required": [
+          "id",
+          "form",
+          "formLabel",
+          "name",
+          "email",
+          "extra",
+          "status",
+          "createdAt",
+          "updatedAt"
+        ],
+        "properties": {
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "email": {
+            "type": "string"
+          },
+          "extra": {
+            "type": "object"
+          },
+          "form": {
+            "type": "string"
+          },
+          "formLabel": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "message": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "name": {
+            "type": "string"
+          },
+          "note": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Internal note (staff only)."
+          },
+          "pageUrl": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "phone": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "description": "new | pending | replied | spam | archived"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "FormSubmissionList": {
+        "type": "object",
+        "required": [
+          "items",
+          "total"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FormSubmission"
+            }
+          },
+          "total": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Matching submissions in total (for pagination)."
+          }
+        }
+      },
+      "FormSubmissionUpdate": {
+        "type": "object",
+        "properties": {
+          "note": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Internal note; empty string clears it.",
+            "maxLength": 5000
+          },
+          "status": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "new | pending | replied | spam | archived"
+          }
+        },
+        "additionalProperties": false
+      },
+      "FormSubmitRequest": {
+        "type": "object",
+        "description": "Public form submission (no auth; the browser's `Origin` must be one of the site's URLs).",
+        "required": [
+          "form",
+          "name",
+          "email",
+          "extra"
+        ],
+        "properties": {
+          "email": {
+            "type": "string",
+            "maxLength": 254
+          },
+          "extra": {
+            "type": "object",
+            "description": "Form-specific fields (dates, guests...): up to 30 keys, values string (max 500), number or boolean."
+          },
+          "form": {
+            "type": "string",
+            "description": "Form key: lowercase letters, digits, `-` or `_`, max 40 (e.g. `room`, `spa`, `restaurant`, `contact`).",
+            "maxLength": 40
+          },
+          "formLabel": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Label shown in the admin (defaults to the key).",
+            "maxLength": 80
+          },
+          "message": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 5000
+          },
+          "name": {
+            "type": "string",
+            "maxLength": 120
+          },
+          "pageUrl": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Page the form was sent from."
+          },
+          "phone": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 40
+          },
+          "website": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Honeypot: leave empty (hidden field). A value makes the API drop the submission silently."
           }
         }
       },

@@ -30,6 +30,11 @@ export type AuditEntry = Schemas['AuditEntry'];
 export type AuditPage = Schemas['AuditPage'];
 export type SessionInfo = Schemas['SessionInfo'];
 export type SessionsRevoked = Schemas['SessionsRevoked'];
+export type FormSubmission = Schemas['FormSubmission'];
+export type FormSubmissionList = Schemas['FormSubmissionList'];
+export type FormStats = Schemas['FormStats'];
+export const FORM_STATUSES = ['new', 'pending', 'replied', 'spam', 'archived'] as const;
+export type FormStatus = (typeof FORM_STATUSES)[number];
 
 export class CmsError extends Error {
   readonly status: number;
@@ -226,6 +231,26 @@ export function createManagementClient(o: ManagementOptions) {
       const qs = p.toString();
       return (await call<AuditPage>('GET', `${site(siteId)}/audit-log${qs ? `?${qs}` : ''}`)).data;
     },
+    // ── Forms & leads (needs edit_content) ──
+    /** Newest first; `total` counts every match for pagination. */
+    listFormSubmissions: async (siteId: string, q: { status?: FormStatus; form?: string; limit?: number; offset?: number } = {}) => {
+      const p = new URLSearchParams();
+      for (const [k, v] of Object.entries(q)) if (v != null && v !== '') p.set(k, String(v));
+      const qs = p.toString();
+      return (await call<FormSubmissionList>('GET', `${site(siteId)}/form-submissions${qs ? `?${qs}` : ''}`)).data;
+    },
+    /** Counts for the dashboard; `tz` (IANA) defines "today" and "this week" (default UTC). */
+    formSubmissionStats: async (siteId: string, tz?: string) =>
+      (await call<FormStats>('GET', `${site(siteId)}/form-submissions/stats${tz ? `?tz=${encodeURIComponent(tz)}` : ''}`)).data,
+    getFormSubmission: async (siteId: string, id: string) =>
+      (await call<FormSubmission>('GET', `${site(siteId)}/form-submissions/${enc(id)}`)).data,
+    /** Status and/or internal note (empty string clears the note). Audited. */
+    updateFormSubmission: async (siteId: string, id: string, body: { status?: FormStatus; note?: string }) =>
+      (await call<FormSubmission>('PATCH', `${site(siteId)}/form-submissions/${enc(id)}`, body)).data,
+    /** Delete for good; only spam or archived submissions (409 otherwise). Audited. */
+    deleteFormSubmission: async (siteId: string, id: string) => {
+      await call<undefined>('DELETE', `${site(siteId)}/form-submissions/${enc(id)}`);
+    },
     /** Mint a delivery token for the site's renderer; the plain `token` is only returned here. */
     createDeliveryToken: async (siteId: string, name?: string) =>
       (await call<{ id: string; name: string; token: string }>('POST', `${site(siteId)}/delivery-tokens`, name ? { name } : {})).data,
@@ -347,6 +372,8 @@ export interface DocumentSummary {
   createdAt: string;
   updatedAt: string;
   title?: string;
+  /** Head revision's `data.date` as raw text, null when the document has none. */
+  date?: string | null;
   publishedRev?: number | null;
   hasUnpublishedChanges?: boolean;
 }

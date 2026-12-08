@@ -123,6 +123,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/forms/sites/{site}/submissions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Submit a public form (browser, no auth)
+         * @description Called from the site's pages with fetch. The `Origin` header must be the origin of the site's URL or https://[www.]<domain>; the response (429 included) carries `Access-Control-Allow-Origin` for it. Rate limited per client IP (`rate_limited`) and per site per UTC day (`daily_limit`). A filled honeypot (`website`) is accepted and dropped.
+         */
+        post: operations["submitForm"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/management/auth/login": {
         parameters: {
             query?: never;
@@ -436,6 +456,59 @@ export interface paths {
         options?: never;
         head?: never;
         patch?: never;
+        trace?: never;
+    };
+    "/v1/management/sites/{site}/form-submissions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Form submissions of a site, newest first */
+        get: operations["listFormSubmissions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/management/sites/{site}/form-submissions/stats": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Lead counts for the dashboard (today, this week, per status, per form) */
+        get: operations["formSubmissionStats"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/management/sites/{site}/form-submissions/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One form submission */
+        get: operations["getFormSubmission"];
+        put?: never;
+        post?: never;
+        /** Delete a spam or archived submission for good (audited) */
+        delete: operations["deleteFormSubmission"];
+        options?: never;
+        head?: never;
+        /** Change a submission's status and/or internal note (audited) */
+        patch: operations["updateFormSubmission"];
         trace?: never;
     };
     "/v1/management/sites/{site}/logo": {
@@ -858,6 +931,8 @@ export interface components {
         DocumentListItem: {
             /** Format: date-time */
             createdAt: string;
+            /** @description The document's `date` field as stored (text, e.g. `2027-03-14`), null when absent; lets lists sort events. */
+            date?: string | null;
             etag: string;
             hasUnpublishedChanges: boolean;
             /** Format: uuid */
@@ -885,6 +960,83 @@ export interface components {
             detail: string;
             /** @description JSON pointer into the request body. */
             pointer: string;
+        };
+        FormCount: {
+            /** Format: int64 */
+            count: number;
+            form: string;
+            label: string;
+        };
+        FormReceived: {
+            /** @description Always `received` (also for dropped spam, so bots learn nothing). */
+            status: string;
+        };
+        FormStats: {
+            /** @description Count per status (every status present, 0 when none). */
+            byStatus: Record<string, never>;
+            /** @description Count per form key (spam excluded), most used first. */
+            forms: components["schemas"]["FormCount"][];
+            /**
+             * Format: int64
+             * @description Received since midnight (in `tz`), spam excluded.
+             */
+            today: number;
+            /**
+             * Format: int64
+             * @description Received since Monday 00:00 (in `tz`), spam excluded.
+             */
+            week: number;
+        };
+        FormSubmission: {
+            /** Format: date-time */
+            createdAt: string;
+            email: string;
+            extra: Record<string, never>;
+            form: string;
+            formLabel: string;
+            /** Format: uuid */
+            id: string;
+            message?: string | null;
+            name: string;
+            /** @description Internal note (staff only). */
+            note?: string | null;
+            pageUrl?: string | null;
+            phone?: string | null;
+            /** @description new | pending | replied | spam | archived */
+            status: string;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        FormSubmissionList: {
+            items: components["schemas"]["FormSubmission"][];
+            /**
+             * Format: int64
+             * @description Matching submissions in total (for pagination).
+             */
+            total: number;
+        };
+        FormSubmissionUpdate: {
+            /** @description Internal note; empty string clears it. */
+            note?: string | null;
+            /** @description new | pending | replied | spam | archived */
+            status?: string | null;
+        };
+        /** @description Public form submission (no auth; the browser's `Origin` must be one of the site's URLs). */
+        FormSubmitRequest: {
+            email: string;
+            /** @description Form-specific fields (dates, guests...): up to 30 keys, values string (max 500), number or boolean. */
+            extra: Record<string, never>;
+            /** @description Form key: lowercase letters, digits, `-` or `_`, max 40 (e.g. `room`, `spa`, `restaurant`, `contact`). */
+            form: string;
+            /** @description Label shown in the admin (defaults to the key). */
+            formLabel?: string | null;
+            message?: string | null;
+            name: string;
+            /** @description Page the form was sent from. */
+            pageUrl?: string | null;
+            phone?: string | null;
+            /** @description Honeypot: leave empty (hidden field). A value makes the API drop the submission silently. */
+            website?: string | null;
         };
         Health: {
             checks?: components["schemas"]["HealthChecks"] | null;
@@ -1520,6 +1672,76 @@ export interface operations {
             };
             /** @description Not Found */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    submitForm: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Site id */
+                site: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FormSubmitRequest"];
+            };
+        };
+        responses: {
+            /** @description Accepted */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FormReceived"];
+                };
+            };
+            /** @description Origin not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Body over 16 KiB */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Rate limited (per client or per site per day) */
+            429: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -2932,6 +3154,311 @@ export interface operations {
             };
             /** @description Not Found */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    listFormSubmissions: {
+        parameters: {
+            query?: {
+                /** @description Only this status (new | pending | replied | spam | archived). */
+                status?: string;
+                /** @description Only this form key. */
+                form?: string;
+                /** @description Page size (default 25). */
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path: {
+                /** @description Site id */
+                site: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FormSubmissionList"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    formSubmissionStats: {
+        parameters: {
+            query?: {
+                /** @description IANA time zone for "today" and "this week" (default UTC), e.g. `Africa/Casablanca`. */
+                tz?: string;
+            };
+            header?: never;
+            path: {
+                /** @description Site id */
+                site: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FormStats"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    getFormSubmission: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Site id */
+                site: string;
+                /** @description Submission id */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FormSubmission"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    deleteFormSubmission: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Site id */
+                site: string;
+                /** @description Submission id */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not spam or archived */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    updateFormSubmission: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Site id */
+                site: string;
+                /** @description Submission id */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FormSubmissionUpdate"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FormSubmission"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
                 headers: {
                     [name: string]: unknown;
                 };
